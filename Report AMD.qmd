@@ -1,0 +1,321 @@
+---
+title: "Report AMD - Draft 0.1 - September 13, 2026 "
+format: pdf
+editor: visual
+---
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+library(dplyr)
+library(ggplot2)
+library(forcats)
+library(tidyverse)
+```
+
+# Summary
+
+A three component mixture model was fit with the first component being a point mass at 0, the second and third components are both normal distribution with the same variance and the mean of the third component is constrained to be larger than the mean of the second component. I refer to these three groups as "zero", "off, non-zero", and "on". This model was fit separately for each individual in the data to obtain a posterior distribution unique to each individual. These posterior distributions were then used to estimate the probability that each gene was in each of the three groups.
+
+Of the 110 unqiue genes from Risk Loci Gorman-He (Note: Gorman-He has 111 genes listed, but APOC1 is listed twice), 103 were found in the data. Of these 110, 23 were found to have a greater than 90% chance of belonging to the group labeled "on". These genes were:
+
+```{r echo = FALSE}
+#| label: tbl-results
+#| tbl-cap: "All genes with probability of being 'on' greater than 0.9"
+#| tbl-pos: H
+
+
+AMD_genes <- read.csv("./AMD PRS/Risk Loci Gorman-He UPDATED.csv", header = F)
+#Strip white space
+AMD_genes <- AMD_genes %>%
+  mutate(across(where(is.character), str_trim)) 
+
+
+vec <- unique(AMD_genes$V1)
+
+load("./results_AMD_99248.RData")
+results_stack <- do.call(rbind,results_AMD_99248)
+library(gt)
+results_stack %>%
+  filter(gene_symbol %in% vec) %>% 
+  group_by(gene_symbol) %>% 
+  summarize(on = mean(high), mediany = median(y)) %>%
+  arrange(-on) %>% filter(on > 0.9)  %>% gt()
+```
+
+<!-- Of the 13 genes identified in Kabza *et.al.*, 9 of them are very likely "on" (KRT12, KRT3, COL17A1, PAX6, KRT24, TACSTD2, ANGPTL7, KERA, and IL1RN), three genes were likely to be not "on" (PAX8, TMEM106A, and SLC39A5), and one gene varied widely from individual to individual (LOX). -->
+
+# Full Results
+
+<!-- These come from the file called bayes_model.R -->
+
+```{r}
+load("./GSE99248_long.RData")
+load("./fit_list_AMD_99248.RData")
+load("./results_AMD_99248.RData")
+```
+
+```{r}
+
+AMD_genes <- read.csv("./AMD PRS/Risk Loci Gorman-He UPDATED.csv", header = F)
+#Strip white space
+AMD_genes <- AMD_genes %>%
+  mutate(across(where(is.character), str_trim)) 
+
+
+vec <- unique(AMD_genes$V1)
+
+results_stack <- do.call(rbind,results_AMD_99248)
+
+
+```
+
+```{r}
+results_stack %>%
+  filter(gene_symbol %in% vec) %>% 
+  group_by(gene_symbol) %>% 
+  summarize(on = mean(high), mediany = median(y)) %>%
+  arrange(-on)
+```
+
+```{r fig.height= 10, fig.width=8.5}
+results_stack %>%
+  filter(gene_symbol %in% vec) %>%
+  ggplot(aes(
+    x = high,
+    y = fct_reorder(gene_symbol, high, .fun = median),
+    color = log(y+1)
+  )) +
+  geom_point() +
+  scale_color_viridis_c()+
+  theme_bw() +
+  ylab("gene symbol") +
+  xlab("probability of 'on'") + theme(axis.text.y = element_text(size = 8))
+```
+
+```{r fig.height= 10, fig.width=8.5}
+dat <- results_stack %>%
+  filter(gene_symbol %in% vec) %>%
+  group_by(gene_symbol) %>%
+  mutate(median_high = median(high, na.rm = TRUE))
+
+dat %>%
+  filter(gene_symbol %in% vec) %>%
+  ggplot(aes(
+    x = high,
+    y = fct_reorder(gene_symbol, high, .fun = median),
+    fill = median_high
+  )) +
+  geom_boxplot() +
+  scale_fill_viridis_c()+
+  theme_bw() +
+  ylab("gene symbol") +
+  xlab("probability of 'on'") + theme(axis.text.y = element_text(size = 8))
+```
+
+```{r fig.height= 10, fig.width=8.5}
+dat <- results_stack %>%
+  filter(gene_symbol %in% vec) %>%
+  group_by(gene_symbol) %>%
+  mutate(mean_high = mean(high, na.rm = TRUE))
+
+ggplot(
+  dat,
+  aes(
+    x = log(y + 1),
+    y = fct_reorder(gene_symbol, high, .fun = median),
+    color = mean_high
+  )
+) +
+  geom_boxplot() +
+  scale_color_viridis_c() +
+  theme_bw() + ylab("gene symbol")  + theme(axis.text.y = element_text(size = 8))
+```
+
+## Cutoffs
+
+If we consider any observation with a probability of 0.5 of being in the high group as on, the cutoff for 'on' ranges from
+
+```{r}
+results_stack %>%
+  ggplot(aes(y = high, x = log(y+1), group = id)) +
+  geom_line() +
+  theme_bw() +
+  geom_hline(yintercept = 0.5, color = "red") +
+  xlim(1,3) + ylab("Probability of on")
+```
+
+# Cutoffs
+
+```{r}
+#| fig-width: 12
+#| fig-height: 10
+
+
+results_stack2 <- results_stack %>%
+  group_by(id) %>%
+  mutate(cutoff50 = logy[which.min(abs(high - 0.5))])
+
+ggplot(aes(x = logy), data = results_stack2) +
+  geom_density() +
+  facet_wrap(~id, scales = "free")  +
+  geom_vline(aes(xintercept = cutoff50), color = "red") +
+  theme_bw() +
+  xlab("log(y+1)")  +
+  ggtitle("Cutoffs for each indvidual")
+
+ggplot(aes(x = logy), data = results_stack2 %>% filter(y > 0)) + geom_density() +
+  facet_wrap( ~ id, scales = "free")  +
+  geom_vline(aes(xintercept = cutoff50), color = "red") +
+  theme_bw() +
+  xlab("log(y+1)")  + 
+  ggtitle("Cutoffs for each indvidual with 0 values removed")
+```
+
+# Appendix
+
+## Model details
+
+I fit a three component mixture model with mixing components
+
+$$\boldsymbol{\pi}=(\pi_1,\pi_2,\pi_3), \qquad 
+\sum_{k=1}^3\pi_k=1,\qquad \pi_k>0$$
+
+Let $w_i=\text{log}(y_i + 1)$. The likelihood is then
+
+$$p(w_i|\boldsymbol{\theta},\mu_1,\delta,\sigma)=
+\begin{cases}
+\theta_1, & y_i=0 \\[8pt]
+\theta_2\phi(w_i|\mu_1,\sigma)
++
+\theta_3\phi(w_i|\mu_1+\delta,\sigma),
+& y_i>0
+\end{cases}$$
+
+where $\phi(w|\mu,\sigma)$ is the pdf of normal distribution with mean $\mu$ and variance $\sigma^2$ and $\mu_2=\mu_1+\delta$ where $\delta > 0$ to force $\mu_2$ to be larger than $\mu_1$.
+
+The priors are
+
+$$\boldsymbol{\theta}\sim\mathrm{Dirichlet}(1,1,1),$$
+
+$$\mu_1\sim\mathcal{N}(0,5^2),$$
+
+$$\delta\sim\mathcal{N}^{+}(0,2^2),$$
+
+$$\sigma\sim\mathrm{Exponential}(1).$$
+
+The posterior distribution is
+
+$$\begin{aligned}
+p(\boldsymbol{\theta},\mu_1,\delta,\sigma|y)
+&\propto
+p(\boldsymbol{\theta})
+p(\mu_1)
+p(\delta)
+p(\sigma)
+\prod_{i=1}^{N}p(w_i|\boldsymbol{\theta},\mu_1,\delta,\sigma)
+\\
+&\propto
+\mathrm{Dirichlet}(\boldsymbol{\theta}|1,1,1)
+\mathcal{N}(\mu_1|0,5^2)
+\mathcal{N}^{+}(\delta|0,2^2)
+\mathrm{Exp}(\sigma|1)
+\\
+&\quad\times
+\prod_{i:w_i=0}\theta_1
+\\
+&\quad\times
+\prod_{i:w_i>0}
+\left[
+\theta_2\phi(w_i|\mu_1,\sigma)
++
+\theta_3\phi(w_i|\mu_1+\delta,\sigma)
+\right].
+\end{aligned}$$
+
+For $y_i>0$, the posterior probability of component membership is
+
+$$P(\text{off, non-zero}|w_i)
+=
+\frac{
+\theta_2\phi(w_i|\mu_1,\sigma)
+}{
+\theta_2\phi(w_i|\mu_1,\sigma)
++
+\theta_3\phi(w_i|\mu_1+\delta,\sigma)
+},$$
+
+and
+
+$$P(\text{on}|w_i)
+=
+\frac{
+\theta_3\phi(w_i|\mu_1+\delta,\sigma)
+}{
+\theta_2\phi(w_i|\mu_1,\sigma)
++
+\theta_3\phi(w_i|\mu_1+\delta,\sigma)
+}.$$
+
+For zero observations,
+
+$$P(zero|w_i=0)=1.$$
+
+# Stan code
+
+```{r}
+#| eval: false
+
+data {
+  int<lower=1> N;
+  vector[N] logy;
+}
+
+parameters {
+  simplex[3] theta;
+
+  real mu1;
+  real<lower=0> delta;
+  real<lower=0> sigma;
+}
+
+transformed parameters {
+  real mu2;
+  mu2 = mu1 + delta;
+}
+
+model {
+
+  // mixture weights
+  theta ~ dirichlet(rep_vector(1,3));
+
+  // priors
+  mu1 ~ normal(0,5);
+  delta ~ normal(0,2);
+  sigma ~ exponential(1);
+
+
+
+  for (i in 1:N) {
+
+    if (logy[i] == 0) {
+
+      target += log(theta[1]);
+
+    } else {
+
+      target += log(
+        theta[2] * exp(normal_lpdf(logy[i] | mu1, sigma)) +
+        theta[3] * exp(normal_lpdf(logy[i] | mu2, sigma))
+      );
+
+    }
+  }
+}
+
+
+
+
+
+```
