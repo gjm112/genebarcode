@@ -1,0 +1,8 @@
+#KCN: https://loyolauniversitychicago-my.sharepoint.com/personal/mizilliox_luc_edu/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fmizilliox%5Fluc%5Fedu%2FDocuments%2FKCN&viewid=591186eb%2D43f5%2D4efe%2D854a%2D8e3831ef4667&sharingv2=true&fromShare=true&at=9&CID=476a767e%2D7028%2D4c6a%2D93c0%2D0031fd48f067&FolderCTID=0x0120001558966890C86F4BBAFA8B41E55465CF&view=0
+#One drive folder: https://loyolauniversitychicago-my.sharepoint.com/personal/mizilliox_luc_edu/_layouts/15/onedrive.aspx?viewid=591186eb%2D43f5%2D4efe%2D854a%2D8e3831ef4667&sharingv2=true&fromShare=true&at=9&CID=f7935c6f%2Dd453%2D43ea%2D8b4b%2Df543f475ed55&FolderCTID=0x0120001558966890C86F4BBAFA8B41E55465CF&view=0
+
+#KCN/Ramirez: https://loyolauniversitychicago-my.sharepoint.com/:x:/r/personal/mizilliox_luc_edu/_layouts/15/Doc.aspx?sourcedoc=%7BAAB8ED3A-50BE-4CD4-B478-2782578A051B%7D&file=GSE29402_Ramirez_BC_calls.xlsx&action=default&mobileredirect=true
+#KCN/You: https://loyolauniversitychicago-my.sharepoint.com/:x:/r/personal/mizilliox_luc_edu/_layouts/15/Doc.aspx?sourcedoc=%7B248F9BA7-ACAC-496A-9AA3-526E133E72B2%7D&file=GSE112155_You_counts_table.xlsx&action=default&mobileredirect=true
+
+#AMD/Kim: https://loyolauniversitychicago-my.sharepoint.com/:x:/r/personal/mizilliox_luc_edu/_layouts/15/Doc.aspx?sourcedoc=%7BD5AA0E57-1E17-4DC8-A0B6-840DD394E807%7D&file=GSE99248_Kim_norm_TPM.xlsx&action=default&mobileredirect=true
+#AMD/Lyu: https://loyolauniversitychicago-my.sharepoint.com/:x:/r/personal/mizilliox_luc_edu/_layouts/15/Doc.aspx?sourcedoc=%7BD2086AFF-93B7-4FA7-B6CA-BCB6F569BF9F%7D&file=GSE155154_Lyu_norm_TPM.xlsx&action=default&mobileredirect=true

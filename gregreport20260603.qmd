@@ -1,0 +1,163 @@
+---
+title: "Zilliox Report"
+format: html
+editor: visual
+---
+
+## Some ideas for cutoffs
+
+## Running Code
+
+```{r}
+GSE77938_raw <- read_delim("./RNA-Seq Algorithm/GSE77938/GSE77938_raw_counts_GRCh38.p13_NCBI.tsv", 
+                           delim = "\t", escape_double = FALSE, guess_max = 100000,
+                           trim_ws = TRUE)
+
+GSE77938_metadata = read_xlsx("./RNA-Seq Algorithm/GSE77938/metadata.xlsx") %>%
+  mutate(group = substr(GroupId, 1, 2))
+
+# Differential expression analyses were performed separately for the discovery and replication data sets
+# using DESeq2 and edgeR packages
+#n = 8 + 8 discovery
+GSE77938_discovery <- read_excel("./RNA-Seq Algorithm/GSE77938/GSE77938_discovery_gene_tpm_protein_coding_edit.xlsx", 
+                                 sheet = "GSE77938_discovery_gene_tpm")
+#n = 17 + 17 replication
+GSE77938_replication <- read_excel("./RNA-Seq Algorithm/GSE77938/GSE77938_replication_gene_tpm_protein_coding.xlsx")
+
+
+
+mismatch1 = anti_join(GSE77938_discovery, GSE77938_replication, by = c("GeneID", "Gene symbol", "Gene biotype"))
+mismatch2 = anti_join(GSE77938_replication, GSE77938_discovery, by = c("GeneID", "Gene symbol", "Gene biotype"))
+
+#Fix excel nonsense
+fix <- mismatch2 %>% select(GeneID,`Gene symbol`)
+GSE77938_discovery <- GSE77938_discovery %>%  left_join(fix, by = "GeneID")
+GSE77938_discovery <- GSE77938_discovery %>% mutate(`Gene symbol.x` = ifelse(is.na(`Gene symbol.y`),`Gene symbol.x`, `Gene symbol.y`)) %>% rename(`Gene symbol` = `Gene symbol.x`)  %>% select(-`Gene symbol.y`)
+
+GSE77938 = inner_join(GSE77938_discovery, GSE77938_replication, by = c("GeneID", "Gene symbol", "Gene biotype"))
+
+#Remove columns I don't need
+GSE77938 = GSE77938 %>% select(-c(`Gene biotype`, KR_sum:`KC StdDev.x`, KC:`KR StdDev.y`))
+
+#Pivot longer
+GSE77938_long <- GSE77938 %>% pivot_longer(cols = c(starts_with("KC_"), starts_with("KR_"))) %>% mutate(group = substring(name, 1, 2))
+```
+
+
+```{r}
+#How many genes have t-tests that are significantly different?
+getp <- function(x){
+temp <- GSE77938_long %>% filter(`Gene symbol` == x)
+pval <- wilcox.test(value ~ group, data = temp)$p.value
+return(pval)
+}
+
+genes <- unique(GSE77938_long$`Gene symbol`)
+#pvals <- lapply(genes, getp)
+#save(pvals, file = "./pvals.Rdata")
+load("./pvals.Rdata")
+results <- data.frame(gene = genes, pval = unlist(pvals)) 
+results$qval <- p.adjust(results$pval)
+results %>% arrange(qval)
+sum(results$qval < 0.05, na.rm = T)
+```
+
+# Mixture models 
+
+```{r}
+results_normalmix <- one_or_two <- list()
+
+genes <- unique(GSE77938_long$`Gene symbol`)
+for (ggg in genes){print(ggg)
+
+GSE77938_long %>% filter(`Gene symbol` == x) %>% ggplot(aes(x = log(value+1))) + geom_density()
+
+test1 <- Mclust(data = log(GSE77938_long %>% filter(`Gene symbol` == x) %>% pull(value) + 1,2), 1)
+test2 <- Mclust(data = log(GSE77938_long %>% filter(`Gene symbol` == x) %>% pull(value) + 1,2), 2)
+
+#Does the two component model fit better?
+one_or_two[[ggg]] <- ifelse(AIC(test1) > AIC(test2),2,1)
+
+out <- data.frame(GSE77938_long %>% filter(`Gene symbol` == ggg) %>% select(group,value), class = test2$classification)
+ if(test2$parameters$mean[1] > test2$parameters$mean[2]){
+   out$class <-   3-out$class
+   }
+
+results_normalmix[[ggg]] <- out
+}
+
+save(results_normalmix, file = "./results_normalmix.RData")
+save(one_or_two, file = "./one_or_two.RData")
+
+
+```
+
+# Non parametric mixture models
+```{r}
+results_npmix <- one_or_two_np <- list()
+
+genes <- unique(GSE77938_long$`Gene symbol`)
+ 
+for (ggg in genes){
+
+testnpEm1 <- npEM(log(dat_long %>% filter(`Gene symbol` == x)  %>% pull(value) + 1,2), mu0 = 1, maxiter = 10000)
+testnpEm2 <- npEM(log(dat_long %>% filter(`Gene symbol` == x)  %>% pull(value) + 1,2), mu0 = 2, maxiter = 10000)
+
+
+#Does the two component model fit better?
+one_or_two_np[[ggg]] <- ifelse(AIC(testnpEm1) > AIC(testnpEm2),2,1)
+
+data.frame(GSE77938_long %>% filter(`Gene symbol` == x) %>% select(name,value), testnpEm2$posteriors)
+}
+```
+
+
+# Gamma mixture models
+```{r}
+results_npmix <- one_or_two_np <- list()
+
+genes <- unique(GSE77938_long$`Gene symbol`)
+ 
+for (ggg in genes){
+
+testgammaEm1 <- gammamixEM(log(dat_long %>% filter(`Gene symbol` == x)  %>% pull(value) + 1,2), k = 2)
+testnpEm2 <- npEM(log(dat_long %>% filter(`Gene symbol` == x)  %>% pull(value) + 1,2), mu0 = 2, maxiter = 10000)
+
+
+#Does the two component model fit better?
+one_or_two_np[[ggg]] <- ifelse(AIC(testnpEm1) > AIC(testnpEm2),2,1)
+
+data.frame(GSE77938_long %>% filter(`Gene symbol` == x) %>% select(name,value), testnpEm2$posteriors)
+}
+```
+
+
+
+```{r}
+#The zeroes fuck everything up!
+genes <- unique(GSE77938_long$`Gene symbol`)
+
+x <- genes[2]
+
+GSE77938_long %>% filter(`Gene symbol` == x & value > 0) %>% ggplot(aes(x = log(value+1))) + geom_density()
+
+y <- log(dat_long %>% filter(`Gene symbol` == x)  %>% pull(value) + 1,2)
+
+library(rstan)
+
+stan_data <- list(
+  N = length(y),
+  y = y,
+  K = 2
+)
+
+fit <- stan(
+  file = "normmix.stan",
+  data = stan_data,
+  chains = 4,
+  iter = 2000,
+  seed = 123
+)
+
+print(fit)
+```
