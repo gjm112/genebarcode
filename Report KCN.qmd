@@ -101,6 +101,7 @@ dat <- results_stack %>%
   group_by(gene_symbol) %>%
   mutate(median_high = median(high, na.rm = TRUE))
 
+jpeg("./KCN_median_high.jpg", width = 10, height = 12, res = 300, units = "in")
 dat %>%
   filter(gene_symbol %in% vec) %>%
   ggplot(aes(
@@ -111,8 +112,9 @@ dat %>%
   geom_boxplot() +
   scale_fill_viridis_c()+
   theme_bw() +
-  ylab("gene symbol") +
-  xlab("probability of 'on'") + theme(axis.text.y = element_text(size = 8))
+  ylab("Gene Symbol") +
+  xlab("Probability of 'on'") + theme(axis.text.y = element_text(size = 8)) + labs(fill = "Median\nProbability\nof 'on'")
+dev.off()
 ```
 
 ```{r fig.height= 10, fig.width=8.5}
